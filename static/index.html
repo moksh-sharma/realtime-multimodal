@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Realtime Voice Pipeline</title>
+  <style>
+    :root { font-family: system-ui, sans-serif; background: #0f1419; color: #e7ecf3; }
+    body { max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.25rem; }
+    button { background: #3b82f6; color: #fff; border: 0; padding: 0.6rem 1.2rem; border-radius: 8px; cursor: pointer; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    #log { background: #1a2332; border-radius: 8px; padding: 1rem; height: 320px; overflow: auto; font: 13px/1.5 ui-monospace, monospace; margin-top: 1rem; }
+    .ev { margin: 0.2rem 0; color: #94a3b8; }
+    .ev.stt { color: #38bdf8; }
+    .ev.llm { color: #a78bfa; }
+    .ev.tts { color: #34d399; }
+    .ev.warn { color: #fbbf24; }
+    #report { margin-top: 1rem; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>Realtime Multimodal — WebSocket Demo</h1>
+  <p>Simulated turn over <code>/ws/voice</code>. Events stream as each pipeline stage completes.</p>
+  <button id="run">Run turn</button>
+  <div id="log"></div>
+  <pre id="report"></pre>
+  <script>
+    const log = document.getElementById('log');
+    const report = document.getElementById('report');
+    const btn = document.getElementById('run');
+    const wsUrl = `ws://${location.host}/ws/voice`;
+
+    function line(text, cls = 'ev') {
+      const d = document.createElement('div');
+      d.className = `ev ${cls}`;
+      d.textContent = text;
+      log.appendChild(d);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    btn.onclick = async () => {
+      log.innerHTML = '';
+      report.textContent = '';
+      btn.disabled = true;
+      const ws = new WebSocket(wsUrl);
+      ws.onopen = () => ws.send(JSON.stringify({ type: 'turn' }));
+      ws.onmessage = (e) => {
+        const msg = JSON.parse(e.data);
+        if (msg.type === 'stt_partial' || msg.type === 'stt_final') line(`${msg.type}: ${msg.text}`, 'stt');
+        else if (msg.type === 'llm_token') line(`llm: ${msg.token}`, 'llm');
+        else if (msg.type === 'tts_chunk') line(`tts chunk (${msg.bytes} bytes)`, 'tts');
+        else if (msg.type === 'budget_warn' || msg.type === 'degraded') line(JSON.stringify(msg), 'warn');
+        else if (msg.type === 'turn_complete') {
+          report.textContent = JSON.stringify(msg.report, null, 2);
+          line('— turn complete —');
+          ws.close();
+          btn.disabled = false;
+        } else line(JSON.stringify(msg));
+      };
+      ws.onerror = () => { line('WebSocket error'); btn.disabled = false; };
+    };
+  </script>
+</body>
+</html>
