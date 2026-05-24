@@ -5,7 +5,7 @@ A **streaming voice assistant pipeline** with an explicit **end-to-end latency b
 ```
 ┌─────────────┐    ┌──────────────┐    ┌─────────┐    ┌─────────┐    ┌─────────┐
 │  Capture +  │───▶│  STT stream  │───▶│   LLM   │───▶│   TTS   │───▶│ Playback│
-│  VAD        │    │  partial→final│    │  stream │    │  stream │    │ buffer  │
+│  VAD        │    │ partial→final│    │  stream │    │  stream │    │ buffer  │
 └─────────────┘    └──────────────┘    └─────────┘    └─────────┘    └─────────┘
        │                  │                  │              │
        └──────────────────┴──────────────────┴──────────────┘
