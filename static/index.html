@@ -1,35 +1,238 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Realtime Voice Pipeline</title>
   <style>
-    :root { font-family: system-ui, sans-serif; background: #0f1419; color: #e7ecf3; }
-    body { max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
-    h1 { font-size: 1.25rem; }
-    button { background: #3b82f6; color: #fff; border: 0; padding: 0.6rem 1.2rem; border-radius: 8px; cursor: pointer; }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
-    #log { background: #1a2332; border-radius: 8px; padding: 1rem; height: 320px; overflow: auto; font: 13px/1.5 ui-monospace, monospace; margin-top: 1rem; }
-    .ev { margin: 0.2rem 0; color: #94a3b8; }
-    .ev.stt { color: #38bdf8; }
-    .ev.llm { color: #a78bfa; }
-    .ev.tts { color: #34d399; }
-    .ev.warn { color: #fbbf24; }
-    #report { margin-top: 1rem; font-size: 0.9rem; }
+    :root {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0b0f14;
+      color: #e8edf4;
+      --accent: #3b82f6;
+      --muted: #64748b;
+      --panel: #141b26;
+      --border: #243044;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 3rem;
+    }
+
+    header {
+      margin-bottom: 1.5rem;
+    }
+
+    h1 {
+      font-size: 1.35rem;
+      font-weight: 600;
+      margin: 0 0 0.35rem;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.95rem;
+      margin: 0;
+    }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      margin-top: 0.75rem;
+      font-size: 0.85rem;
+      padding: 0.25rem 0.6rem;
+      border-radius: 999px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+    }
+
+    .status.ok {
+      color: #34d399;
+    }
+
+    .status.err {
+      color: #f87171;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .actions {
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      margin: 1.25rem 0;
+    }
+
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: 0;
+      padding: 0.65rem 1.25rem;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      cursor: pointer;
+      font-weight: 500;
+    }
+
+    button.secondary {
+      background: var(--panel);
+      color: #cbd5e1;
+      border: 1px solid var(--border);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .grid {
+      display: grid;
+      gap: 1rem;
+      grid-template-columns: 1fr 1fr;
+    }
+
+    @media (max-width: 640px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem;
+    }
+
+    .card h2 {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin: 0 0 0.5rem;
+    }
+
+    .card p {
+      margin: 0;
+      font-size: 0.95rem;
+      line-height: 1.5;
+      min-height: 2.5rem;
+    }
+
+    #log {
+      background: #0f1419;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem;
+      height: 280px;
+      overflow: auto;
+      font: 12px/1.55 ui-monospace, SFMono-Regular, monospace;
+      margin-top: 1rem;
+    }
+
+    .ev {
+      margin: 0.15rem 0;
+      color: #94a3b8;
+    }
+
+    .ev.stt {
+      color: #38bdf8;
+    }
+
+    .ev.llm {
+      color: #a78bfa;
+    }
+
+    .ev.tts {
+      color: #34d399;
+    }
+
+    .ev.warn {
+      color: #fbbf24;
+    }
+
+    .ev.done {
+      color: #e2e8f0;
+      font-weight: 500;
+    }
+
+    #report {
+      margin-top: 1rem;
+      font-size: 0.8rem;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem;
+      overflow: auto;
+      max-height: 220px;
+    }
   </style>
 </head>
+
 <body>
-  <h1>Realtime Multimodal — WebSocket Demo</h1>
-  <p>Simulated turn over <code>/ws/voice</code>. Events stream as each pipeline stage completes.</p>
-  <button id="run">Run turn</button>
-  <div id="log"></div>
+  <header>
+    <h1>Realtime Multimodal Voice Pipeline</h1>
+    <p class="subtitle">Streaming demo over <code>/ws/voice</code> — capture, STT, LLM, TTS with latency budgets.</p>
+    <div id="status" class="status"><span class="dot"></span> Connecting…</div>
+  </header>
+
+  <div class="actions">
+    <button id="run">Run simulated turn</button>
+    <button id="ping" class="secondary" type="button">Ping WebSocket</button>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Transcript</h2>
+      <p id="transcript">—</p>
+    </div>
+    <div class="card">
+      <h2>Assistant</h2>
+      <p id="response">—</p>
+    </div>
+  </div>
+
+  <div id="log" aria-live="polite"></div>
   <pre id="report"></pre>
+
   <script>
     const log = document.getElementById('log');
     const report = document.getElementById('report');
-    const btn = document.getElementById('run');
-    const wsUrl = `ws://${location.host}/ws/voice`;
+    const btnRun = document.getElementById('run');
+    const btnPing = document.getElementById('ping');
+    const statusEl = document.getElementById('status');
+    const transcriptEl = document.getElementById('transcript');
+    const responseEl = document.getElementById('response');
+    const wsUrl = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/voice`;
+
+    function setStatus(ok, text) {
+      statusEl.className = `status ${ok ? 'ok' : 'err'}`;
+      statusEl.innerHTML = `<span class="dot"></span> ${text}`;
+    }
+
+    async function loadHealth() {
+      try {
+        const r = await fetch('/health');
+        const h = await r.json();
+        const mode = h.mock ? 'mock backends' : 'Ollama LLM';
+        setStatus(true, `Server OK · ${mode} · E2E budget ${h.e2e_budget_ms} ms`);
+      } catch {
+        setStatus(false, 'Server unreachable — start with rtvoice-server');
+      }
+    }
 
     function line(text, cls = 'ev') {
       const d = document.createElement('div');
@@ -39,27 +242,84 @@
       log.scrollTop = log.scrollHeight;
     }
 
-    btn.onclick = async () => {
+    function connect(onOpen) {
+      return new Promise((resolve, reject) => {
+        const ws = new WebSocket(wsUrl);
+        ws.onopen = () => { onOpen(ws); resolve(ws); };
+        ws.onerror = () => reject(new Error('WebSocket error'));
+      });
+    }
+
+    btnRun.onclick = async () => {
       log.innerHTML = '';
       report.textContent = '';
-      btn.disabled = true;
-      const ws = new WebSocket(wsUrl);
-      ws.onopen = () => ws.send(JSON.stringify({ type: 'turn' }));
-      ws.onmessage = (e) => {
-        const msg = JSON.parse(e.data);
-        if (msg.type === 'stt_partial' || msg.type === 'stt_final') line(`${msg.type}: ${msg.text}`, 'stt');
-        else if (msg.type === 'llm_token') line(`llm: ${msg.token}`, 'llm');
-        else if (msg.type === 'tts_chunk') line(`tts chunk (${msg.bytes} bytes)`, 'tts');
-        else if (msg.type === 'budget_warn' || msg.type === 'degraded') line(JSON.stringify(msg), 'warn');
-        else if (msg.type === 'turn_complete') {
-          report.textContent = JSON.stringify(msg.report, null, 2);
-          line('— turn complete —');
-          ws.close();
-          btn.disabled = false;
-        } else line(JSON.stringify(msg));
-      };
-      ws.onerror = () => { line('WebSocket error'); btn.disabled = false; };
+      transcriptEl.textContent = '—';
+      responseEl.textContent = '—';
+      btnRun.disabled = true;
+      btnPing.disabled = true;
+
+      try {
+        const ws = await connect((socket) => {
+          line('WebSocket connected');
+          socket.send(JSON.stringify({ type: 'turn' }));
+        });
+
+        ws.onmessage = (e) => {
+          const msg = JSON.parse(e.data);
+          if (msg.type === 'stt_partial' || msg.type === 'stt_final') {
+            line(`${msg.type}: ${msg.text}`, 'stt');
+            if (msg.type === 'stt_final') transcriptEl.textContent = msg.text;
+          } else if (msg.type === 'llm_token') {
+            line(`llm: ${msg.token}`, 'llm');
+          } else if (msg.type === 'tts_chunk') {
+            line(`tts chunk (${msg.bytes} bytes)`, 'tts');
+          } else if (msg.type === 'budget_warn' || msg.type === 'degraded') {
+            line(JSON.stringify(msg), 'warn');
+          } else if (msg.type === 'turn_complete') {
+            transcriptEl.textContent = msg.transcript || '—';
+            responseEl.textContent = msg.response || '—';
+            report.textContent = JSON.stringify(msg.report, null, 2);
+            line('Turn complete', 'done');
+            ws.close();
+            btnRun.disabled = false;
+            btnPing.disabled = false;
+          } else {
+            line(JSON.stringify(msg));
+          }
+        };
+
+        ws.onclose = () => {
+          if (btnRun.disabled) {
+            line('Connection closed');
+            btnRun.disabled = false;
+            btnPing.disabled = false;
+          }
+        };
+      } catch {
+        line('WebSocket error', 'warn');
+        btnRun.disabled = false;
+        btnPing.disabled = false;
+      }
     };
+
+    btnPing.onclick = async () => {
+      btnPing.disabled = true;
+      try {
+        const ws = await connect((socket) => socket.send(JSON.stringify({ type: 'ping' })));
+        ws.onmessage = (e) => {
+          const msg = JSON.parse(e.data);
+          line(msg.type === 'pong' ? 'pong received' : JSON.stringify(msg), 'done');
+          ws.close();
+          btnPing.disabled = false;
+        };
+      } catch {
+        line('Ping failed', 'warn');
+        btnPing.disabled = false;
+      }
+    };
+
+    loadHealth();
   </script>
 </body>
+
 </html>
